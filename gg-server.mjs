@@ -49,7 +49,7 @@ async function ask(file){
   const c={...flags};
   if(c.name==null) c.name=await q('Имя сервера в списке (до 16 букв)','Мой сервер',a=>a.length<=16);
   if(c.size==null) c.size=+await q('Сколько мест, люди и боты вместе (2–16)',12,okSize);
-  if(c.bots==null) c.bots=+await q('Сколько ботов, когда людей мало (0–18)',Math.min(10,c.size-1),okBots);
+  if(c.bots==null) c.bots=+await q('Сколько ботов, когда людей мало (0–18, но не больше мест)',Math.min(10,c.size-1),okBots);
   if(c.diff==null) c.diff=await q('Сложность ботов: easy, normal или hard','normal',a=>DIFF.includes(a));
   if(c.mod==null) c.mod=await q('Код мода из «Моды» → «Поделиться» (Enter — без мода)','',a=>!a||/^[A-Za-z0-9]{3}-?[A-Za-z0-9]{3}$/.test(a));
   rl.close(); console.log(''); return c;
@@ -236,7 +236,7 @@ function ev(s,kind,text){
 }
 
 /* ---------- the commands ---------- */
-const CMDS=[['status','кто играет и настройки'],['kick','<имя или номер> — выгнать игрока'],['bots','<0-18> — сколько ботов'],['size','<2-16> — мест, люди и боты'],
+const CMDS=[['status','кто играет и настройки'],['kick','<имя или номер> — выгнать игрока'],['bots','<0-18> — сколько ботов, если хватит мест'],['size','<2-16> — мест, люди и боты'],
   ['name','<имя> — имя в списке серверов'],['mod','<код> или mod off — мод сервера'],['say','<текст> — надпись игрокам в матче'],['help','все команды'],['quit','остановить сервер']];
 async function run(line){
   line=line.trim(); if(!line) return;
