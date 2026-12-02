@@ -1,0 +1,11 @@
+{
+  "name": "gg-server",
+  "private": true,
+  "description": "Dedicated server of GunGame: Буря в пустыне (pavellegen.ru/game), run by Node without a browser",
+  "type": "module",
+  "engines": {"node": ">=22"},
+  "dependencies": {
+    "linkedom": "0.18.13",
+    "node-datachannel": "0.33.4"
+  }
+}
