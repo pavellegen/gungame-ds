@@ -100,16 +100,16 @@ async function fetchBuild(base,dir){
   let manifest=null;
   try{
     const r=await fetch(new URL('build-manifest.json',base).href,{signal:AbortSignal.timeout(30000)});
-    if(r.status===404){ ev(null,'warn','build-manifest.json не найден (404): пропускаю проверку SHA-256.'); }
-    else if(!r.ok) throw new Error('build-manifest.json: HTTP '+r.status);
+    if(!r.ok) throw new Error('build-manifest.json: HTTP '+r.status);
     else {
       const m=JSON.parse(await r.text());
       if(!m||m.v!==1||!m.files||typeof m.files!=='object') throw new Error('Некорректный build-manifest.json');
       manifest=m.files;
     }
   }catch(e){
-    if(/HTTP |Некорректный|JSON|Unexpected/i.test(e.message)) throw e;
-    ev(null,'warn','Не удалось загрузить build-manifest.json ('+e.message+'): пропускаю проверку SHA-256.');
+    // no unchecked code: without the manifest the saved version runs (as when the site is down), or nothing
+    if(fs.existsSync(path.join(dir,'index.html'))){ ev(null,'warn','Нет проверки SHA-256 ('+e.message+'): запускаю сохранённую версию игры.'); return {dir,ver:verOf(fs.readFileSync(path.join(dir,'index.html'),'utf8'))}; }
+    throw e;
   }
   const verify=(rel,buf)=>{
     if(!manifest) return;
