@@ -80,10 +80,10 @@ function pageURL(cfg){
 }
 
 /* ---------- the game's files from the site ---------- */
-// The page, its scripts and every module they import (static and dynamic), and gg-game.mjs of the same version, into
+// The page, its scripts and every module they import (static and dynamic) or start as a worker (js/mapwork.js), and gg-game.mjs of the same version, into
 // cache/<site>/<path>/ as on the site. A file with a hash in its name (the site's build, tools/gg-build.mjs) is fetched once;
 // the rest every time. The site does not answer: the files kept from the last time. Old files of other versions go after a day
-const HASHED=/(^|\/)[\w-]*-[A-Z0-9]{8}\.js$/, IMPORT=/(?:\bfrom|\bimport)\s*\(?\s*["'](\.{1,2}\/[^"'\s]+?\.m?js)["']/g;
+const HASHED=/(^|\/)[\w-]*-[A-Z0-9]{8}\.js$/, IMPORT=/(?:\bfrom|\bimport|\bnew URL)\s*\(?\s*["'](\.{1,2}\/[^"'\s]+?\.m?js)["']/g;
 const loading=new Map();
 function getBuild(url){
   const b=new URL('.',url); b.search=''; b.hash='';

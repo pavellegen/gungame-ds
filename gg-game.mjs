@@ -5,13 +5,14 @@
 //  - the page's HTML as a document (linkedom): its modules find their elements and change them, nobody sees them;
 //  - window, location (the page's address with ?server and the settings after #), localStorage in memory, timers, requestAnimationFrame;
 //  - a 2D canvas that draws nothing (a server's pictures are never seen), no WebGL (js/nogl.js stands in for three's renderer);
-//  - no Worker: the game then makes its town and textures itself (map.js, world.js);
+//  - Worker for the search of the next town only (map.js ahead, js/mapwork.js), as a Node thread; nothing else asks for one here;
 //  - WebRTC data channels from node-datachannel (libdatachannel) with the browser's API; fetch and WebSocket are Node's own.
 // The page's console lines, errors and kills go to gg-server.mjs (its panel); location.reload() asks it for a fresh start.
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import v8 from 'node:v8';
+import {Worker as Thread} from 'node:worker_threads';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import {parseHTML} from 'linkedom';
 import {RTCPeerConnection as NodeRTC,RTCSessionDescription,RTCIceCandidate} from 'node-datachannel/polyfill';
@@ -111,6 +112,25 @@ const rtcExtra=(()=>{
   return Object.keys(o).length?o:null;
 })();
 
+// The next town's tries (map.js ahead) in a thread of their own, as in a browser. Without it the server tried them all at the match's
+// start with everybody connected: usually ~50 ms on a fast computer, over a second for some seeds, and nothing moved meanwhile.
+// The thread goes as soon as it has answered: a server needs it once a match, and it holds memory.
+// js/mapwork.js is not in the cache (a launcher from before 2026-12-26 does not fetch it): no Worker, the tries run here as before
+const TOWNS=path.join(dir,'js','mapwork.js');
+if(fs.existsSync(TOWNS)) def('Worker',class{
+  constructor(u){ if(path.basename(fileURLToPath(u))!=='mapwork.js') throw new Error('No worker for '+u); this.asked=0; this.onmessage=this.onerror=null; }
+  postMessage(data){ if(!this.t) this.start(); this.asked++; this.t.postMessage(data); }
+  start(){
+    const t=this.t=new Thread(`const {parentPort:p,workerData:w}=require('node:worker_threads'), g=globalThis; g.self=g; g.location=new URL(w.at);
+      g.postMessage=m=>p.postMessage(m); g.addEventListener=(k,f)=>{ if(k==='message') p.on('message',data=>f({data})); }; import(w.file);`,
+      {eval:true,execArgv:[],workerData:{at:new URL('js/mapwork.js',base).href,file:pathToFileURL(TOWNS).href},resourceLimits:{maxOldGenerationSizeMb:128}});
+    t.unref();
+    t.on('message',data=>{ if(this.t!==t) return; this.asked--; if(this.onmessage) this.onmessage({data}); if(!this.asked) this.terminate(); }); // (the answer may ask for another seed)
+    t.on('error',e=>{ if(this.t!==t) return; this.t=null; this.asked=0; if(this.onerror) this.onerror(e); });
+  }
+  terminate(){ const t=this.t; this.t=null; this.asked=0; if(t) t.terminate(); }
+});
+
 // WebRTC as in a browser. Its stats give the round trip in ms (libdatachannel); the browser's API says seconds
 class RTCPeerConnection extends NodeRTC{
   constructor(cfg){ super(rtcExtra?{...cfg,...rtcExtra}:cfg); }
@@ -147,11 +167,12 @@ let cpu0=process.cpuUsage(), t0=performance.now();
 // A town is built at the start and at each match (map.js, world.js): ~120 MB of short-lived things. With nobody playing the server makes
 // almost no new garbage, so V8 never collected them and an empty server held ~370 MB instead of ~180. So: one full collection
 // GC_WAIT s after the server comes to waiting or to a match's end (a server's own pause of a few tens of ms, nobody is in a fight).
+// (not when a match began meanwhile: the state here comes with the launcher's question, up to 3 s old)
 // 'last-resort': it also gives the freed heap back to the system (a plain gc() kept it: RSS stayed ~320 MB)
 const GC_WAIT=3; let gcNow=null, gcState='', gcT=null;
 try{ v8.setFlagsFromString('--expose-gc'); gcNow=vm.runInNewContext('gc'); }catch(e){}
 function gcOn(state){ if(!gcNow||state===gcState) return; gcState=state; clearTimeout(gcT);
-  if(state==='menu'||state==='end') gcT=setTimeout(()=>{ if(gcState===state) try{ gcNow({type:'major',execution:'sync',flavor:'last-resort'}); }catch(e){} },GC_WAIT*1000); }
+  if(state==='menu'||state==='end') gcT=setTimeout(()=>{ if(gcState===state&&!(g.DUST&&g.DUST.G.state==='play')) try{ gcNow({type:'major',execution:'sync',flavor:'last-resort'}); }catch(e){} },GC_WAIT*1000); }
 process.on('message',async m=>{
   if(m.t==='stat'){ let s=null; try{ s=g.GGSRV&&g.GGSRV.stat?await g.GGSRV.stat(!!m.brief):null; }catch(e){}
     if(s) gcOn(s.state);
