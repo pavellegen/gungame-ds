@@ -31,14 +31,15 @@ const TTY=!!(process.stdout.isTTY&&process.stdin.isTTY);
 // --flag value pairs; the rest are the servers' files
 const args=process.argv.slice(2), flags={}, files=[];
 for(let i=0;i<args.length;i++){ const a=args[i];
-  if(a==='-h'||a==='--help'){ console.log('node gg-server.mjs [файл.json …] [--name имя] [--size 2-16] [--bots 0-18] [--diff easy|normal|hard] [--mod код|off] [--url адрес игры]'); process.exit(0); }
-  if(a.startsWith('--')){ const k=a.slice(2), v=args[++i]; if(!['name','size','bots','diff','mod','url'].includes(k)||v==null){ console.error('Не понял: '+a+'. Подсказка: --help'); process.exit(1); } flags[k]=v; }
+  if(a==='-h'||a==='--help'){ console.log('node gg-server.mjs [файл.json …] [--name имя] [--size 2-16] [--bots 0-18] [--diff easy|normal|hard] [--mod код|off] [--surf 1|2|12] [--url адрес игры]'); process.exit(0); }
+  if(a.startsWith('--')){ const k=a.slice(2), v=args[++i]; if(!['name','size','bots','diff','mod','surf','url'].includes(k)||v==null){ console.error('Не понял: '+a+'. Подсказка: --help'); process.exit(1); } flags[k]=v; }
   else files.push(a); }
 if(!files.length) files.push('gg-server.json');
 const okSize=v=>Number.isInteger(+v)&&+v>=2&&+v<=16, okBots=v=>Number.isInteger(+v)&&+v>=0&&+v<=18, DIFF=['easy','normal','hard'];
 function fix(c){ // what the page would refuse becomes its default
   c.name=String(c.name??'').trim().slice(0,16); c.size=okSize(c.size)?+c.size:12; c.bots=okBots(c.bots)?+c.bots:Math.min(18,c.size-1);
   c.diff=DIFF.includes(c.diff)?c.diff:'normal'; c.mod=c.mod==null||String(c.mod).toLowerCase()==='off'?'':String(c.mod).trim(); c.url=c.url||SITE;
+  c.surf=/^(1|2|12|21)$/.test(String(c.surf??''))?String(c.surf):undefined; // a surf server: its courses in turn (the page, ded.js)
   try{ const u=new URL(c.url); if(u.protocol!=='https:'&&!(u.protocol==='http:'&&/^(localhost|127\.0\.0\.1|\[::1\])$/i.test(u.hostname))) c.url=SITE; }catch(e){ c.url=SITE; }
   return c; }
 const save=s=>fs.writeFileSync(s.file,JSON.stringify(s.cfg,null,2)+'\n');
@@ -74,7 +75,7 @@ const many=srvs.length>1;
 // the page's address now (a command may have changed the settings)
 function pageURL(cfg){
   const u=new URL(cfg.url); u.search=u.search?u.search+'&server':'?server';
-  u.hash=new URLSearchParams({name:cfg.name,size:String(cfg.size),bots:String(cfg.bots),diff:cfg.diff,key:cfg.key,mod:cfg.mod}).toString();
+  u.hash=new URLSearchParams({name:cfg.name,size:String(cfg.size),bots:String(cfg.bots),diff:cfg.diff,key:cfg.key,mod:cfg.mod,...(cfg.surf?{surf:cfg.surf}:{})}).toString();
   return u.href;
 }
 
